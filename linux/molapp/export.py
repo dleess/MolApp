@@ -33,6 +33,8 @@ def bytes_from_data_url(data_url: str) -> bytes | None:
 def encode_export(png: bytes, format: ExportFormat) -> bytes:
     """The PNG from JS is the source of truth; re-encode it into the requested container."""
     if format is ExportFormat.png:
+        # Preserve the original bytes, but never publish a failed capture as a PNG.
+        _decode(png)
         return png
     if format is ExportFormat.svg:
         return _svg_wrapping(png)
@@ -54,6 +56,8 @@ def encode_export(png: bytes, format: ExportFormat) -> bytes:
 
 
 def _decode(png: bytes) -> Image.Image:
+    if not png.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ExportError("Expected a PNG capture.")
     try:
         image = Image.open(io.BytesIO(png))
         image.load()

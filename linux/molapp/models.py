@@ -332,6 +332,6 @@ def read_capped(path: str) -> str:
             f"Structure file is too large: {len(data) // (1024 * 1024)} MB "
             f"(limit {MAX_FILE_SIZE // (1024 * 1024)} MB)."
         )
-    if not data:
+    if not data or data.isspace():
         raise StructureFileError(f"Could not read {label}.")
     return data.decode("utf-8", errors="replace")

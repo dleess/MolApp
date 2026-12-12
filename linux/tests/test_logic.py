@@ -24,7 +24,7 @@ except ModuleNotFoundError:
 
 from molapp.bridge import MolStarBridge, MolStarCommand  # noqa: E402
 from molapp.controller import IDLE_STATUS, ViewerController  # noqa: E402
-from molapp.export import bytes_from_data_url, encode_export  # noqa: E402
+from molapp.export import ExportError, bytes_from_data_url, encode_export  # noqa: E402
 from molapp.models import (  # noqa: E402
     BACKGROUND_PRESETS,
     ExportFormat,
@@ -552,6 +552,15 @@ class ControllerStateTests(unittest.TestCase):
             self.assertTrue(os.path.getsize(path) > 0)
         self.assertEqual(self.controller.status_message, "Saved molecule.png")
 
+    def test_state_limit_counts_utf8_bytes_before_choosing_a_file(self) -> None:
+        self.bridge.receive_message(
+            {"event": "objectsReplaced", "objects": [{"name": "1CRN", "type": "structure"}]}
+        )
+        self.runner.async_result = '{"x":"\u00e9"}'
+        with patch("molapp.controller.MAX_FILE_SIZE", 9):
+            self.controller.save_state(lambda _: self.fail("Unexpected save dialog"))
+        self.assertIn("load limit", self.controller.error_message or "")
+
     def test_a_failed_save_preserves_the_previous_file(self) -> None:
         self.bridge.receive_message(
             {"event": "objectsReplaced", "objects": [{"name": "1CRN", "type": "structure"}]}
@@ -593,6 +602,14 @@ class LocalFileTests(unittest.TestCase):
             with self.assertRaises(StructureFileError):
                 read_capped(path)
 
+    def test_read_capped_rejects_blank_records(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "blank.pdb")
+            with open(path, "wb") as handle:
+                handle.write(b" \t\r\n")
+            with self.assertRaises(StructureFileError):
+                read_capped(path)
+
     def test_read_capped_is_lossy_rather_than_fatal(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = os.path.join(directory, "latin1.pdb")
@@ -611,6 +628,12 @@ class ExportTests(unittest.TestCase):
         self.assertIsNone(bytes_from_data_url("not a data url"))
         self.assertIsNone(bytes_from_data_url("data:image/png;base64,!!!!"))
         self.assertTrue(bytes_from_data_url(_one_pixel_data_url()).startswith(b"\x89PNG"))
+
+    def test_png_export_rejects_truncated_image_data(self) -> None:
+        png = bytes_from_data_url(_one_pixel_data_url())
+        assert png is not None
+        with self.assertRaises(ExportError):
+            encode_export(png[:40], ExportFormat.png)
 
     def test_every_container_encodes(self) -> None:
         png = bytes_from_data_url(_one_pixel_data_url())

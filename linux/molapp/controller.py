@@ -21,6 +21,7 @@ from .models import (
     COLOR_PICKER_KEYS,
     ExportFormat,
     HEX_PATTERN,
+    MAX_FILE_SIZE,
     MeasureKind,
     MoleculeRepresentation,
     MoleculeSelection,
@@ -344,7 +345,14 @@ class ViewerController:
             if not json_text:
                 self._fail_action("Could not capture current state.")
                 return
-            self._deliver(json_text.encode("utf-8"), "molecule.molapp", ask_path)
+            data = json_text.encode("utf-8")
+            if len(data) > MAX_FILE_SIZE:
+                self._fail_action(
+                    f"State exceeds the {MAX_FILE_SIZE // (1024 * 1024)} MB load limit. "
+                    "Remove objects before saving."
+                )
+                return
+            self._deliver(data, "molecule.molapp", ask_path)
 
         self.bridge.serialize_state(on_state)
 
