@@ -552,6 +552,15 @@ class ControllerStateTests(unittest.TestCase):
             self.assertTrue(os.path.getsize(path) > 0)
         self.assertEqual(self.controller.status_message, "Saved molecule.png")
 
+    def test_state_limit_counts_utf8_bytes_before_choosing_a_file(self) -> None:
+        self.bridge.receive_message(
+            {"event": "objectsReplaced", "objects": [{"name": "1CRN", "type": "structure"}]}
+        )
+        self.runner.async_result = '{"x":"\u00e9"}'
+        with patch("molapp.controller.MAX_FILE_SIZE", 9):
+            self.controller.save_state(lambda _: self.fail("Unexpected save dialog"))
+        self.assertIn("load limit", self.controller.error_message or "")
+
     def test_a_failed_save_preserves_the_previous_file(self) -> None:
         self.bridge.receive_message(
             {"event": "objectsReplaced", "objects": [{"name": "1CRN", "type": "structure"}]}
