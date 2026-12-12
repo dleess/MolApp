@@ -602,6 +602,14 @@ class LocalFileTests(unittest.TestCase):
             with self.assertRaises(StructureFileError):
                 read_capped(path)
 
+    def test_read_capped_rejects_blank_records(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "blank.pdb")
+            with open(path, "wb") as handle:
+                handle.write(b" \t\r\n")
+            with self.assertRaises(StructureFileError):
+                read_capped(path)
+
     def test_read_capped_is_lossy_rather_than_fatal(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = os.path.join(directory, "latin1.pdb")
