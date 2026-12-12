@@ -24,7 +24,7 @@ except ModuleNotFoundError:
 
 from molapp.bridge import MolStarBridge, MolStarCommand  # noqa: E402
 from molapp.controller import IDLE_STATUS, ViewerController  # noqa: E402
-from molapp.export import bytes_from_data_url, encode_export  # noqa: E402
+from molapp.export import ExportError, bytes_from_data_url, encode_export  # noqa: E402
 from molapp.models import (  # noqa: E402
     BACKGROUND_PRESETS,
     ExportFormat,
@@ -611,6 +611,12 @@ class ExportTests(unittest.TestCase):
         self.assertIsNone(bytes_from_data_url("not a data url"))
         self.assertIsNone(bytes_from_data_url("data:image/png;base64,!!!!"))
         self.assertTrue(bytes_from_data_url(_one_pixel_data_url()).startswith(b"\x89PNG"))
+
+    def test_png_export_rejects_truncated_image_data(self) -> None:
+        png = bytes_from_data_url(_one_pixel_data_url())
+        assert png is not None
+        with self.assertRaises(ExportError):
+            encode_export(png[:40], ExportFormat.png)
 
     def test_every_container_encodes(self) -> None:
         png = bytes_from_data_url(_one_pixel_data_url())
