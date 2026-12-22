@@ -157,6 +157,14 @@ void main() {
         throwsA(isA<ExportException>()),
       );
     });
+
+    test('a truncated PNG capture is rejected instead of written out as-is', () async {
+      final png = _samplePng();
+      await expectLater(
+        encodeExport(png.sublist(0, 40), ExportFormat.png),
+        throwsA(isA<ExportException>()),
+      );
+    });
   });
 
   group('bytesFromDataUrl', () {

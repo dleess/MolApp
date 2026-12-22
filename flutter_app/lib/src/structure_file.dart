@@ -94,9 +94,11 @@ abstract final class LocalStructureFileLoader {
     final bytes = await file.readAsBytes();
     // Some providers report a bogus length; re-check the bytes actually read.
     if (bytes.length > maxFileSize) throw _tooLarge(bytes.length);
-    if (bytes.isEmpty) throw StructureFileException('Could not read $label.');
+    if (bytes.every(_isAsciiSpace)) throw StructureFileException('Could not read $label.');
     return bytes;
   }
+
+  static bool _isAsciiSpace(int byte) => byte == 0x20 || (byte >= 0x09 && byte <= 0x0D);
 
   static StructureFileException _tooLarge(int size) {
     final limit = maxFileSize ~/ (1024 * 1024);
