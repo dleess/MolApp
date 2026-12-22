@@ -40,6 +40,8 @@ Uint8List? bytesFromDataUrl(String dataUrl) {
 Future<Uint8List> encodeExport(Uint8List png, ExportFormat format) async {
   switch (format) {
     case ExportFormat.png:
+      // Preserve the original bytes, but never publish a failed capture as a PNG.
+      _decode(png);
       return png;
     case ExportFormat.jpeg:
       return img.encodeJpg(_decode(png), quality: 95);
@@ -54,7 +56,13 @@ Future<Uint8List> encodeExport(Uint8List png, ExportFormat format) async {
 }
 
 img.Image _decode(Uint8List png) {
-  final decoded = img.decodePng(png);
+  final img.Image? decoded;
+  try {
+    decoded = img.decodePng(png);
+  } catch (_) {
+    // The decoder throws, rather than returning null, on some truncated captures.
+    throw const ExportException('Could not decode the captured image.');
+  }
   if (decoded == null) throw const ExportException('Could not decode the captured image.');
   return decoded;
 }

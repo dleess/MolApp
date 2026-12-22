@@ -346,9 +346,17 @@ class ViewerController extends ChangeNotifier {
       _failAction('Could not capture current state.');
       return;
     }
+    final bytes = utf8.encode(json);
+    if (bytes.length > LocalStructureFileLoader.maxFileSize) {
+      _failAction(
+        'State exceeds the ${LocalStructureFileLoader.maxFileSize ~/ (1024 * 1024)} MB load limit. '
+        'Remove objects before saving.',
+      );
+      return;
+    }
     try {
       final status = await deliverFile(
-        bytes: utf8.encode(json),
+        bytes: bytes,
         suggestedName: 'molecule.molapp',
         mimeType: 'application/json',
         shareTitle: 'MolApp state',

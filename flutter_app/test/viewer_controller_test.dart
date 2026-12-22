@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:molapp/src/models.dart';
 import 'package:molapp/src/molstar_bridge.dart';
+import 'package:molapp/src/structure_file.dart';
 import 'package:molapp/src/viewer_controller.dart';
 
 import 'molstar_bridge_test.dart' show FakeJsRunner;
@@ -384,6 +386,31 @@ void main() {
     });
   });
 
+  group('file limits', () {
+    tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    test('a state too large to reopen is refused before the save dialog', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      FileSelectorPlatform.instance = _CancellingFileSelector();
+      final h = _Harness()..loadStructures(<String>['1CRN']);
+      // Two UTF-8 bytes per character: the limit is on bytes, not on string length.
+      h.runner.asyncResult = 'é' * (LocalStructureFileLoader.maxFileSize ~/ 2 + 1);
+      await h.controller.saveState();
+      expect(h.controller.errorMessage, contains('load limit'));
+    });
+
+    test('a whitespace-only structure file is reported, not loaded', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      final directory = await Directory.systemTemp.createTemp('molapp-blank-test-');
+      addTearDown(() => directory.delete(recursive: true));
+      final file = File('${directory.path}/blank.pdb')..writeAsStringSync(' \t\r\n');
+      FileSelectorPlatform.instance = _OpeningFileSelector(file.path);
+      final h = _Harness();
+      await h.controller.openStructure();
+      expect(h.controller.errorMessage, 'Could not read blank.pdb.');
+    });
+  });
+
   group('a dismissed save dialog', () {
     const onePixelPng = 'data:image/png;base64,'
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -425,6 +452,18 @@ class _CancellingFileSelector extends FileSelectorPlatform {
     List<XTypeGroup>? acceptedTypeGroups,
   }) async =>
       null;
+}
+
+class _OpeningFileSelector extends FileSelectorPlatform {
+  _OpeningFileSelector(this.path);
+  final String path;
+
+  @override
+  Future<XFile?> openFile({
+    List<XTypeGroup>? acceptedTypeGroups,
+    String? initialDirectory,
+    String? confirmButtonText,
+  }) async => XFile(path);
 }
 
 class _PendingJsRunner extends FakeJsRunner {
